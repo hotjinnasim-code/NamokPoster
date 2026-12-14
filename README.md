@@ -5,7 +5,7 @@
 한글·영문 조판 규칙대로 얹습니다. 처음 부탁할 때 "블렌더 사용해서 만들어 줘"라고 하면 세 장 모두 Blender(Cycles)로 만듭니다.
 
 - 설치 안내와 스타일 라이브러리: **https://namokposter.namok4.com**
-- 버전 **1.0.0** · 버전마다 바뀐 내용은 [CHANGELOG.md](CHANGELOG.md), 버전별로 받는 곳은 [릴리스](https://github.com/hotjinnasim-code/NamokPoster/releases)
+- 버전 **1.0.1** · 버전마다 바뀐 내용은 [CHANGELOG.md](CHANGELOG.md), 버전별로 받는 곳은 [릴리스](https://github.com/hotjinnasim-code/NamokPoster/releases)
 - 판형을 말하지 않으면 A3 세로(297×420 mm, 300 dpi, 3508×4961 px)로 만듭니다. 화면이나 발표용 가로 16:9(2K, 2560×1440), 4K, 다른 비율은 요청하면 됩니다.
 
 ![내용에서 구상해 직접 그린 포스터](examples/drawn.jpg)
