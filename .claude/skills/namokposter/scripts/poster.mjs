@@ -540,14 +540,17 @@ async function renderSet(spec, outDir, { args, raw, baseDir, styles, blender, li
         let pre = await composeDraft(browser, cjob, W, H, async () => {});
         // A layout chosen automatically has to hold this copy; if it does not, the style's own layout takes over.
         // (it may overflow, or leave a subject on a plain ground too little room to be seen)
-        if (d.autoLayout && (pre.rep.notes.some((n) => n.level === 'error') || pre.rep.typeScale < 0.8 || ((style.kind ?? 'object') !== 'picture' && placeArt(layout, pre.rep.bounds, W, H).artSize < 0.3))) {
+        if (d.autoLayout && (pre.rep.notes.some((n) => n.level === 'error') || pre.rep.typeScale < 0.8 || ((style.kind ?? 'object') !== 'picture' && placeArt(layout, pre.rep.bounds, W, H, { balance: false }).artSize < 0.3))) {
           const own = resolveLayout(spec.orient, style, undefined);
           if (own.layout !== layout.layout) { layout = own; cjob.layout = layout; res.layout = layout.layout; pre = await composeDraft(browser, cjob, W, H, async () => {}); }
         }
         const placedByHand = layout.focus != null || layout.artSize != null;   // the spec says where the subject goes: leave it there
         // A subject that stands on plain ground (not a picture that fills the sheet, not a style that is itself a ground)
         const objectStyle = (style.kind ?? 'object') !== 'picture' && style.ground !== true && style.engine !== 'none' && !d.art;
-        layout = placeArt(layout, pre.rep.bounds, W, H);
+        // copy and subject side by side are centred on the sheet as a pair; a picture that fills the sheet is left where it is
+        const balance = (style.kind ?? 'object') !== 'picture' && !d.art;
+        let rawLayout = layout, rebalanced = false;
+        layout = placeArt(layout, pre.rep.bounds, W, H, { balance });
         cjob.layout = layout;
         res.focus = layout.focus; res.artSize = layout.artSize;
 
@@ -672,10 +675,23 @@ async function renderSet(spec, outDir, { args, raw, baseDir, styles, blender, li
               const bg = await capture(page, (p) => p.screenshot({ type: 'jpeg', quality: 70 }));
               const bgUrl = `data:image/jpeg;base64,${bg.toString('base64')}`;
               rep0.contrast = await page.evaluate(([u, r]) => window.measureContrast(u, r), [bgUrl, rep0]);
+              rep0.balance = await page.evaluate(([u, r]) => window.measureBalance(u, r), [bgUrl, rep0]).catch(() => null);
             } catch (e) {   // the poster itself is already on disk; only the automatic check is missing
               notes.push({ level: 'warn', code: 'contrast-unchecked', msg: `Contrast could not be measured (${String(e.message).split('\n')[0]}); check legibility by eye.` });
             }
           }));
+          // The first placement goes by the room the subject was given; the subject as drawn is often
+          // narrower (an arched window, a tall vase). Where a re-render costs seconds, measure the
+          // finished sheet once and close what is left of the lean.
+          if (!rebalanced && balance && !placedByHand && style.engine !== 'blender' && layout.artMode === 'fixed' && layout.mode !== 'vertical' && rep.balance && rep.balance.subject[0] > 0.01 && rep.balance.subject[1] < 0.99 && !['center', 'axis'].includes(layout.layout.replace(/-mirror$/, ''))) {
+            const more = Math.round(((rep.balance.right - rep.balance.left) / 2) * 100) / 100;
+            if (Math.abs(more) >= 0.02) {
+              rebalanced = true;
+              rawLayout = { ...rawLayout, shift: Math.round(((Number(rawLayout.shift) || 0) + more) * 100) / 100 };
+              layout = placeArt(rawLayout, pre.rep.bounds, W, H, { balance }); cjob.layout = layout; res.focus = layout.focus; res.artSize = layout.artSize;
+              continue;
+            }
+          }
           if (relaid || !besideCopy() || !touching(rep).length || !d.autoLayout) break;
           const own = resolveLayout(spec.orient, style, undefined);
           if (own.layout === layout.layout) break;
@@ -683,9 +699,21 @@ async function renderSet(spec, outDir, { args, raw, baseDir, styles, blender, li
           relaid = true;
           cjob.layout = own; res.layout = own.layout;
           pre = await composeDraft(browser, cjob, W, H, async () => {});
-          layout = placeArt(own, pre.rep.bounds, W, H); cjob.layout = layout; res.focus = layout.focus; res.artSize = layout.artSize;
+          rawLayout = own; rebalanced = false;
+          layout = placeArt(own, pre.rep.bounds, W, H, { balance }); cjob.layout = layout; res.focus = layout.focus; res.artSize = layout.artSize;
         }
         if (besideCopy() && touching(rep).length) notes.push({ level: 'warn', code: 'subject-touches-copy', msg: `The subject comes right up to the copy (${touching(rep).join(', ')}). Give this poster another layout (the style lists the ones it carries), or place the subject by hand: "layout": {"layout": "${layout.layout}", "focus": [x, y], "artSize": 0.4}.` });
+        // Does the finished sheet lean to one side? (measured: the subject as drawn, and the lines of copy)
+        res.balance = rep.balance ?? null;
+        // (not a headline set down the edge on purpose, nor a picture that runs off the sheet)
+        const bleeds = rep.balance && (rep.balance.subject[0] <= 0.01 || rep.balance.subject[1] >= 0.99);
+        if (rep.balance && !bleeds && layout.mode !== 'vertical' && layout.artMode === 'fixed' && !['center', 'axis'].includes(layout.layout.replace(/-mirror$/, ''))) {
+          const { left, right } = rep.balance, diff = right - left, pc = (v) => `${Math.round(v * 100)}%`;
+          if (Math.abs(diff) > 0.05 && Math.max(left, right) > 0.09) {
+            const by = Math.round(((layout.shift ?? 0) + diff / 2) * 100) / 100;
+            notes.push({ level: 'warn', code: 'lopsided', msg: `The sheet leans to the ${diff > 0 ? 'left' : 'right'}: ${pc(left)} of the width is clear on the left of copy and subject, ${pc(right)} on the right. Move them together with "layout": {"layout": "${layout.layout}", "shift": ${by}}${d.art ? ' — the picture is an image of your own, which the shift does not move: place it that much further over as well' : (style.kind ?? 'object') === 'picture' || d.scene ? ' — a scene of your own must draw its subject at ctx.focus / inside ctx.artRect for the move to reach it' : ''}, or choose another layout.` });
+          }
+        }
         for (const l of logs) if (/404|pageerror|\[external\]|\[failed\]/.test(l)) notes.push({ level: 'warn', code: 'page-log', msg: l });
         notes.push(...rep.notes);
         // A subject on a plain ground belongs beside the copy, not under it (layouts that set copy on the

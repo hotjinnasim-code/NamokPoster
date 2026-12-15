@@ -450,6 +450,27 @@ function place(block, z, halign, valign, pin) {
   } else if (pin === 'right') s.left = `${z.x1 - r.width - z.fx}px`;
 }
 
+/**
+ * Move a placed block sideways by the layout's `nudge` (a fraction of the width; the orchestrator
+ * works it out so that copy and subject together stand in the middle of the sheet — placeArt). The
+ * lines never leave the safe area: the move stops where their ink meets the margin, and a block that
+ * would reach past the margin is narrowed to it (its lines are shorter than that, so nothing re-wraps).
+ */
+function nudgeBlock(block, layout) {
+  if (!layout.nudge || block.dataset.mode === 'vertical') return;
+  const f = state.frame.getBoundingClientRect(), o = block.getBoundingClientRect();
+  let l = Infinity, r = -Infinity;
+  const range = document.createRange(), walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) { if (!n.nodeValue.trim()) continue; range.selectNodeContents(n); for (const b of range.getClientRects()) if (b.width > 0 && b.height > 0) { l = Math.min(l, b.left); r = Math.max(r, b.right); } }
+  block.querySelectorAll('.cta, .meta.bar, img, svg').forEach((n) => { const b = n.getBoundingClientRect(); if (b.width > 0) { l = Math.min(l, b.left); r = Math.max(r, b.right); } });
+  if (!Number.isFinite(l)) { l = o.left; r = o.right; }
+  const dx = Math.max(Math.min(0, f.left - l), Math.min(Math.max(0, f.right - r), layout.nudge * state.W));
+  if (Math.abs(dx) < 0.5) return;
+  const left = o.left + dx, s = block.style;
+  s.left = `${left - f.left}px`;
+  if (left + o.width > f.right + 0.5 && !s.maxWidth) s.width = `${Math.max(r + dx - left + 1, f.right - left)}px`;
+}
+
 // ------------------------------------------------------------------ headline composer
 const FUNCTION_WORDS = new Set(['a', 'an', 'the', 'of', 'to', 'in', 'on', 'at', 'for', 'and', 'or', 'with', 'by', 'from', 'as', '&']);
 
@@ -659,6 +680,7 @@ function fitCopy() {
   if (!fits()) notes.push({ level: 'error', code: 'copy-overflow', msg: `Copy block is ${Math.round(blockH())}px tall but only ${Math.round(availH)}px is available — trim the body/meta, or switch layout.` });
   else if (scale < 0.86) notes.push({ level: 'warn', code: 'copy-dense', msg: `Type was scaled to ${Math.round(scale * 100)}% to fit; consider trimming copy for a stronger hierarchy.` });
   place(main, z, layout.halign, layout.valign, layout.pin);
+  nudgeBlock(main, layout);
 
   let scale2 = 1;
   if (two && aside.childNodes.length) {
@@ -692,6 +714,7 @@ function fitCopy() {
     if (h() > ah + 0.5) notes.push({ level: 'error', code: 'copy-overflow', msg: `Details block is ${Math.round(h())}px tall but only ${Math.round(ah)}px is available — trim the body/meta, or switch layout.` });
     else if (scale2 < 0.86) notes.push({ level: 'warn', code: 'copy-dense', msg: `Details were scaled to ${Math.round(scale2 * 100)}% to fit; consider trimming copy.` });
     place(aside, za, layout.aside.halign, layout.aside.valign, layout.aside.pin);
+    nudgeBlock(aside, layout);
   }
   return { title, scale: Math.min(scale, scale2), titleFit: title ? title.px / (U * ts * titleSize) : 1, notes, layout: layout.layout };
 }
@@ -891,6 +914,32 @@ function report(fit) {
 
 // ---- contrast QA: the orchestrator screenshots the poster with copy hidden and hands it back here.
 window.hideCopy = (on) => document.body.classList.toggle('hide-copy', !!on);
+
+/**
+ * Does the sheet lean to one side? Measured on the finished art with the copy hidden: the columns
+ * where something stands away from the plain ground are the subject; with the lines of copy they
+ * make the group whose clear space is compared left and right. Returns null for a picture that
+ * fills the sheet (no plain ground at the edges), where the question does not arise.
+ */
+window.measureBalance = async function measureBalance(bgDataUrl, rep) {
+  const img = new Image(); img.src = bgDataUrl; await img.decode();
+  const cw = 320, ch = Math.max(1, Math.round((cw * img.naturalHeight) / img.naturalWidth));
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, cw, ch);
+  const d = g.getImageData(0, 0, cw, ch).data, at = (x, y) => (y * cw + x) * 4;
+  const edge = []; for (let x = 0; x < cw; x++) { edge.push(at(x, 1), at(x, ch - 2)); } for (let y = 0; y < ch; y++) { edge.push(at(1, y), at(cw - 2, y)); }
+  const med = [0, 1, 2].map((k) => edge.map((i) => d[i + k]).sort((p, q) => p - q)[edge.length >> 1]);
+  const off = (i) => Math.max(Math.abs(d[i] - med[0]), Math.abs(d[i + 1] - med[1]), Math.abs(d[i + 2] - med[2])) > 44;
+  if (edge.filter(off).length / edge.length > 0.2) return null;     // the picture runs to the edges
+  let x0 = null, x1 = null;
+  for (let x = 0; x < cw; x++) { let n = 0; for (let y = 0; y < ch; y++) if (off(at(x, y))) n++; if (n / ch > 0.02) { if (x0 == null) x0 = x; x1 = x; } }
+  if (x0 == null) return null;
+  const subject = [x0 / cw, (x1 + 1) / cw];
+  let l = subject[0], r = subject[1];
+  for (const [k, it] of Object.entries(rep.items)) if (['eyebrow', 'title', 'subtitle', 'meta', 'body', 'cta'].includes(k)) { l = Math.min(l, it.rect[0]); r = Math.max(r, it.rect[2]); }
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  return { left: r3(l), right: r3(1 - r), subject: subject.map(r3) };
+};
 
 window.measureContrast = async function measureContrast(bgDataUrl, rep) {
   const img = new Image(); img.src = bgDataUrl; await img.decode();

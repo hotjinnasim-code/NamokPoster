@@ -261,8 +261,17 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
  * `bounds` comes from a typography-only pre-pass: { copy, aside, headerBottom, footerTop }.
  * Returns the layout with `focus` (subject centre), `artSize` (diameter / short side), `artRect`
  * and `quiet` (rectangles that carry type) filled in; focus and artSize can be forced.
+ *
+ * Balance: where copy and subject stand side by side (`left`, `right`, `side` and their mirrors) the
+ * two are moved together until the clear space left of the pair equals the clear space right of it.
+ * Copy is set from the page margin and a subject is centred in its half of the sheet, so short copy
+ * in the right-hand half used to leave a wide empty band on the right while the subject stood on the
+ * left margin — the whole sheet leaned left. The move is returned as `nudge` (a fraction of the
+ * width, positive = right); the page applies it to the copy, and focus, artRect and the quiet
+ * rectangles already include it. `opts.balance: false` (a picture that fills the sheet) and a subject
+ * placed by hand switch it off; `layout.shift` is added on top either way.
  */
-export function placeArt(layout, bounds, W, H) {
+export function placeArt(layout, bounds, W, H, opts = {}) {
   const short = Math.min(W, H);
   const gy = (0.03 * short) / H, gx = (0.045 * short) / W;
   // Clear space between the copy and the picture: 6% of the short side. That is more than any gap
@@ -329,6 +338,24 @@ export function placeArt(layout, bounds, W, H) {
       [x0, y0, x1, y1] = rect;
     }
   }
+  // ---- balance (see above)
+  let nudge = 0;
+  const byHand = layout.focus != null || layout.artSize != null;
+  if (opts.balance !== false && !byHand && mode === 'fixed' && layout.mode !== 'vertical' && layout.layout?.replace(/-mirror$/, '') !== 'center') {
+    const hw = (size * short) / (2 * W), al = centre[0] - hw, ar = centre[0] + hw;
+    const cl = Math.min(...blocks.map((b) => b[0])), cr = Math.max(...blocks.map((b) => b[2]));
+    if (cr <= al + 0.02 || ar <= cl + 0.02) {                       // side by side, not one above the other
+      const left = Math.min(cl, al), right = 1 - Math.max(cr, ar);
+      const m = (0.09 * short) / W;                                 // copy never leaves the page margin
+      const lo = Math.max(Math.min(0, m - cl), gx - al), hi = Math.min(Math.max(0, 1 - m - cr), 1 - gx - ar);
+      const want = q((right - left) / 2, 0.01);
+      if (lo <= hi && Math.abs(want) >= 0.015) nudge = Math.max(lo, Math.min(hi, want));
+    }
+  }
+  const shift = Number(layout.shift) || 0;
+  nudge = r3(nudge + shift);
+  if (!byHand) { centre = [centre[0] + nudge, centre[1]]; x0 += nudge; x1 += nudge; }
+  if (nudge) bounds = { ...bounds, copy: [bounds.copy[0] + nudge, bounds.copy[1], bounds.copy[2] + nudge, bounds.copy[3]], aside: bounds.aside ? [bounds.aside[0] + nudge, bounds.aside[1], bounds.aside[2] + nudge, bounds.aside[3]] : bounds.aside };
   // Quantised so small copy edits do not invalidate cached renders.
   const focus = layout.focus ?? [r3(q(centre[0], 0.01)), r3(q(centre[1], 0.01))];
   const artSize = layout.artSize ?? r3(q(size, 0.02));
@@ -348,7 +375,7 @@ export function placeArt(layout, bounds, W, H) {
   // third of the clearance on a tall sheet.
   const qIn = (v, up) => (up ? Math.ceil(v / 0.02 - 1e-6) : Math.floor(v / 0.02 + 1e-6)) * 0.02;
   const artRect = [qIn(x0, true), qIn(y0, true), qIn(x1, false), qIn(y1, false)].map(r3);
-  return { ...layout, focus, artSize, artRect, copy, quiet };
+  return { ...layout, focus, artSize, artRect, copy, quiet, nudge };
 }
 
 /** Who looks at this, and from how far? Decides how large supporting text has to be. */

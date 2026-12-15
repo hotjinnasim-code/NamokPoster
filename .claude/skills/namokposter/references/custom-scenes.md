@@ -151,6 +151,8 @@ def build(ctx):
 | `ctx.frame(radius, fov=24, direction=(0,-1,0.12), size=None, fstop=None, width=None, height=None)` | aim and place the camera; `direction` points from the origin towards the camera; `fstop` turns on depth of field; `width`/`height` fit a non-round subject to the art rectangle |
 | `ctx.set_view(transform, look=None, exposure=0)` | `'Standard'` keeps palette colours literal (default); `'AgX'` (falls back to Filmic) rolls off highlights — use for glass, metal, emitters |
 
+Place the subject from `focus` and the reserved rectangle, never from fixed coordinates: the script moves copy and subject together to centre the pair on the sheet (and `shift` does it by hand), and a subject drawn at a fixed spot stays behind — the report then says `lopsided`. Fill the rectangle you are given, too: a narrow subject in a wide rectangle leaves an empty band beside it.
+
 ### `common` helpers
 
 All return the created object and accept `location=`, `rotation=` (radians), `scale=`.

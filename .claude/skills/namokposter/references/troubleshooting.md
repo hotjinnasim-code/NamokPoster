@@ -126,6 +126,12 @@ the scrim (`"vars": {"--scrim": 0.8}`), or set `"palette": {"ink": "#..."}`.
 **Missing glyphs (□)** — the bundled fonts cover Korean and Latin. For Japanese, Chinese or other
 scripts add a font with `fontFaces` and put it in the `fonts` stacks.
 
+**`lopsided`** — copy and subject together stand to one side of the sheet and a wide band is empty
+on the other. Side-by-side layouts are centred automatically, so this is left over mostly where a
+scene of your own draws its subject somewhere other than `ctx.focus` (a picture that fills the
+sheet is not moved at all). Add the `shift` from the message to the layout, and in your scene take
+the subject's position from `ctx.focus` / `ctx.artRect` rather than from fixed coordinates.
+
 **`copy-over-art`** — a subject on a plain ground runs under the headline or the information. The
 layout was not checked with this style (see `layouts.<orientation>.also` in its `style.json`), or
 the copy is long for it. Pick a layout the style lists, or place the subject yourself:

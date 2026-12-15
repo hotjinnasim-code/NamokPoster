@@ -583,6 +583,10 @@ poster-out/
 ```
 
 Open `contact-sheet.jpg` (and a preview if something looks off) — the previews, not the full-size files.
+Where copy and subject stand side by side (`left`, `right`, `side`) the script centres the pair on
+the sheet — equal clear space on the left and on the right — and reports `lopsided` when a finished
+sheet still leans; check it by eye on every layout all the same: no wide empty band on one side
+while copy or picture sits on the other margin, and clear margins all round.
 The measurements catch overflow and low contrast; only looking catches a subject that crowds the
 title, a palette that fights the content, or three posters that feel the same. Typical fixes:
 
@@ -593,6 +597,7 @@ title, a palette that fights the content, or three posters that feel the same. T
 | `low-contrast` | follow the hint in the message: another palette, an explicit `accent`/`muted`, a different layout, or `"vars": {"--scrim": 0.8}` |
 | `glyph-fallback` | a rare Hangul syllable is missing from the display face: reword, or use `bold`/`swiss`/`editorial` |
 | posters look alike | give each a layout from a different family (split / stack / spread / centre); then style and type theme — not only the palette |
+| `lopsided` | copy and subject together stand to one side, with a wide empty band on the other: add the `shift` the message gives (`"layout": {"layout": "left", "shift": 0.04}`); in a scene of your own, draw the subject at `ctx.focus`, inside `ctx.artRect` |
 | `copy-over-art` | the subject runs under the copy: another layout, or place it with `"layout": {"layout": "…", "focus": [x, y], "artSize": 0.4}` |
 | composition feels off | another `"seed"`, `"layout"`, or the style's `params` |
 | Korean title feels cramped or loose | it should not — check the theme (`myeongjo`/`editorial` for 명조, `bold` for 고딕) before touching spacing |

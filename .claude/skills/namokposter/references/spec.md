@@ -282,6 +282,17 @@ three split layouts in a row look like one poster in three colours.
   `copy-over-art` note means a subject on a plain ground still runs under the copy: change layout,
   or place it yourself with `focus` and `artSize`.
 
+- **Balance.** Where copy and subject stand side by side (`left`, `right`, `side` and their
+  mirrors) the two are moved together until the clear space left of the pair equals the clear space
+  right of it, so short copy never leaves the sheet leaning to one side. The first move goes by the
+  room the subject was given; a three.js or HTML poster is then measured as drawn and corrected
+  once (a Blender poster is not re-rendered for it). A picture that fills the sheet and a subject
+  placed with `focus` / `artSize` are left where they are. `"shift": 0.04` moves copy and subject
+  together by hand (a fraction of the width, positive = right), on top of the automatic move. The
+  report gives the measured clear space of each poster as `balance: { left, right, subject }` and a
+  `lopsided` warning, with the shift that would cure it, when the two differ by more than 5% of
+  the width.
+
 Fine-tuning with an object:
 `"layout": { "layout": "left", "text": [0, 0, 0.6, 1], "focus": [0.78, 0.5], "artSize": 0.7, "valign": "bottom", "halign": "left" }`.
 `text` is the zone of the headline group (and of all copy in single-block layouts), `aside.zone`
@@ -385,7 +396,7 @@ which use the accent colour — `typical` and `worst` WCAG ratio against the pix
 and `notes`.
 
 Note codes: `copy-overflow`, `copy-dense`, `title-too-long`, `title-unit-split`, `outside-safe-area`, `row-crowded`,
-`title-unit-split`, `low-contrast`, `copy-over-art`, `glyph-fallback`, `font-pack-missing`, `contrast-unchecked`, `no-preview`, `style-substituted`, `missing-file`, `page-log`,
+`title-unit-split`, `low-contrast`, `lopsided`, `copy-over-art`, `glyph-fallback`, `font-pack-missing`, `contrast-unchecked`, `no-preview`, `style-substituted`, `missing-file`, `page-log`,
 `render-failed`.
 
 ## Recipes
