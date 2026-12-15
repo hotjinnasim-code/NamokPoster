@@ -286,8 +286,10 @@ three split layouts in a row look like one poster in three colours.
   mirrors) the two are moved together until the clear space left of the pair equals the clear space
   right of it, so short copy never leaves the sheet leaning to one side. The first move goes by the
   room the subject was given; a three.js or HTML poster is then measured as drawn and corrected
-  once (a Blender poster is not re-rendered for it). A picture that fills the sheet and a subject
-  placed with `focus` / `artSize` are left where they are. `"shift": 0.04` moves copy and subject
+  once (a Blender poster is not re-rendered for it). The measured correction also covers styles that
+  paint a whole picture when what they drew stands on plain ground (a framed print, a single
+  thing); a picture that fills the sheet or runs off its edge, and a subject placed with `focus` /
+  `artSize`, are left where they are. `"shift": 0.04` moves copy and subject
   together by hand (a fraction of the width, positive = right), on top of the automatic move. The
   report gives the measured clear space of each poster as `balance: { left, right, subject }` and a
   `lopsided` warning, with the shift that would cure it, when the two differ by more than 5% of

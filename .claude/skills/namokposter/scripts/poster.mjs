@@ -683,7 +683,10 @@ async function renderSet(spec, outDir, { args, raw, baseDir, styles, blender, li
           // The first placement goes by the room the subject was given; the subject as drawn is often
           // narrower (an arched window, a tall vase). Where a re-render costs seconds, measure the
           // finished sheet once and close what is left of the lean.
-          if (!rebalanced && balance && !placedByHand && style.engine !== 'blender' && layout.artMode === 'fixed' && layout.mode !== 'vertical' && rep.balance && rep.balance.subject[0] > 0.01 && rep.balance.subject[1] < 0.99 && !['center', 'axis'].includes(layout.layout.replace(/-mirror$/, ''))) {
+          // A style that paints a whole picture is measured too: many of them draw a framed print or a
+          // single thing on plain ground, which leans exactly as an object does (one that fills the sheet
+          // or runs off it gives no measurement and is left alone).
+          if (!rebalanced && !d.art && !placedByHand && style.engine !== 'blender' && layout.artMode === 'fixed' && layout.mode !== 'vertical' && rep.balance && rep.balance.subject[0] > 0.01 && rep.balance.subject[1] < 0.99 && !['center', 'axis'].includes(layout.layout.replace(/-mirror$/, ''))) {
             const more = Math.round(((rep.balance.right - rep.balance.left) / 2) * 100) / 100;
             if (Math.abs(more) >= 0.02) {
               rebalanced = true;
